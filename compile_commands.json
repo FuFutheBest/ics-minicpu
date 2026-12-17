@@ -13,8 +13,8 @@
       "-Iinclude",
       "-Imodel",
       "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
+      "-DLAB=3",
+      "-Isrc/lab3",
       "-c",
       "frame/cpu/x86.c"
     ]
@@ -33,8 +33,8 @@
       "-Iinclude",
       "-Imodel",
       "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
+      "-DLAB=3",
+      "-Isrc/lab3",
       "-c",
       "frame/cpu/x86rest.c"
     ]
@@ -53,8 +53,8 @@
       "-Iinclude",
       "-Imodel",
       "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
+      "-DLAB=3",
+      "-Isrc/lab3",
       "-c",
       "frame/cpu/arith.c"
     ]
@@ -73,8 +73,8 @@
       "-Iinclude",
       "-Imodel",
       "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
+      "-DLAB=3",
+      "-Isrc/lab3",
       "-c",
       "frame/cpu/simd.c"
     ]
@@ -93,8 +93,8 @@
       "-Iinclude",
       "-Imodel",
       "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
+      "-DLAB=3",
+      "-Isrc/lab3",
       "-c",
       "frame/cpu/commit.c"
     ]
@@ -113,8 +113,8 @@
       "-Iinclude",
       "-Imodel",
       "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
+      "-DLAB=3",
+      "-Isrc/lab3",
       "-c",
       "frame/cpu/mem.c"
     ]
@@ -133,8 +133,8 @@
       "-Iinclude",
       "-Imodel",
       "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
+      "-DLAB=3",
+      "-Isrc/lab3",
       "-c",
       "frame/cpu/cr3.c"
     ]
@@ -153,8 +153,8 @@
       "-Iinclude",
       "-Imodel",
       "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
+      "-DLAB=3",
+      "-Isrc/lab3",
       "-c",
       "frame/cpu/dram.c"
     ]
@@ -173,8 +173,8 @@
       "-Iinclude",
       "-Imodel",
       "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
+      "-DLAB=3",
+      "-Isrc/lab3",
       "-c",
       "frame/os/loader.c"
     ]
@@ -193,8 +193,8 @@
       "-Iinclude",
       "-Imodel",
       "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
+      "-DLAB=3",
+      "-Isrc/lab3",
       "-c",
       "frame/os/sysbase.c"
     ]
@@ -213,15 +213,15 @@
       "-Iinclude",
       "-Imodel",
       "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
+      "-DLAB=3",
+      "-Isrc/lab3",
       "-c",
       "frame/os/trap.c"
     ]
   },
   {
     "directory": "/home/fufu/Dev/ics/ics-minicpu",
-    "file": "/home/fufu/Dev/ics/ics-minicpu/frame/os/frames.c",
+    "file": "/home/fufu/Dev/ics/ics-minicpu/frame/os/physpage.c",
     "arguments": [
       "gcc",
       "-std=c11",
@@ -233,10 +233,10 @@
       "-Iinclude",
       "-Imodel",
       "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
+      "-DLAB=3",
+      "-Isrc/lab3",
       "-c",
-      "frame/os/frames.c"
+      "frame/os/physpage.c"
     ]
   },
   {
@@ -253,8 +253,8 @@
       "-Iinclude",
       "-Imodel",
       "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
+      "-DLAB=3",
+      "-Isrc/lab3",
       "-c",
       "frame/os/copy.c"
     ]
@@ -273,8 +273,8 @@
       "-Iinclude",
       "-Imodel",
       "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
+      "-DLAB=3",
+      "-Isrc/lab3",
       "-c",
       "frame/memtrace.c"
     ]
@@ -293,8 +293,8 @@
       "-Iinclude",
       "-Imodel",
       "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
+      "-DLAB=3",
+      "-Isrc/lab3",
       "-c",
       "frame/translate.c"
     ]
@@ -313,50 +313,10 @@
       "-Iinclude",
       "-Imodel",
       "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
+      "-DLAB=3",
+      "-Isrc/lab3",
       "-c",
       "frame/disasm.c"
-    ]
-  },
-  {
-    "directory": "/home/fufu/Dev/ics/ics-minicpu",
-    "file": "/home/fufu/Dev/ics/ics-minicpu/frame/cpu/pagemap.c",
-    "arguments": [
-      "gcc",
-      "-std=c11",
-      "-O2",
-      "-g",
-      "-Wall",
-      "-Wextra",
-      "-pthread",
-      "-Iinclude",
-      "-Imodel",
-      "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
-      "-c",
-      "frame/cpu/pagemap.c"
-    ]
-  },
-  {
-    "directory": "/home/fufu/Dev/ics/ics-minicpu",
-    "file": "/home/fufu/Dev/ics/ics-minicpu/frame/os/pagemap.c",
-    "arguments": [
-      "gcc",
-      "-std=c11",
-      "-O2",
-      "-g",
-      "-Wall",
-      "-Wextra",
-      "-pthread",
-      "-Iinclude",
-      "-Imodel",
-      "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
-      "-c",
-      "frame/os/pagemap.c"
     ]
   },
   {
@@ -373,8 +333,8 @@
       "-Iinclude",
       "-Imodel",
       "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
+      "-DLAB=3",
+      "-Isrc/lab3",
       "-c",
       "frame/main.c"
     ]
@@ -393,8 +353,8 @@
       "-Iinclude",
       "-Imodel",
       "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
+      "-DLAB=3",
+      "-Isrc/lab3",
       "-c",
       "src/lab1/alu.c"
     ]
@@ -413,8 +373,8 @@
       "-Iinclude",
       "-Imodel",
       "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
+      "-DLAB=3",
+      "-Isrc/lab3",
       "-c",
       "src/lab1/interp.c"
     ]
@@ -433,8 +393,8 @@
       "-Iinclude",
       "-Imodel",
       "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
+      "-DLAB=3",
+      "-Isrc/lab3",
       "-c",
       "src/lab1/modrm.c"
     ]
@@ -453,10 +413,50 @@
       "-Iinclude",
       "-Imodel",
       "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
+      "-DLAB=3",
+      "-Isrc/lab3",
       "-c",
       "src/lab2/cache.c"
+    ]
+  },
+  {
+    "directory": "/home/fufu/Dev/ics/ics-minicpu",
+    "file": "/home/fufu/Dev/ics/ics-minicpu/src/lab3/mmu.c",
+    "arguments": [
+      "gcc",
+      "-std=c11",
+      "-O2",
+      "-g",
+      "-Wall",
+      "-Wextra",
+      "-pthread",
+      "-Iinclude",
+      "-Imodel",
+      "-D_GNU_SOURCE",
+      "-DLAB=3",
+      "-Isrc/lab3",
+      "-c",
+      "src/lab3/mmu.c"
+    ]
+  },
+  {
+    "directory": "/home/fufu/Dev/ics/ics-minicpu",
+    "file": "/home/fufu/Dev/ics/ics-minicpu/src/lab3/vm.c",
+    "arguments": [
+      "gcc",
+      "-std=c11",
+      "-O2",
+      "-g",
+      "-Wall",
+      "-Wextra",
+      "-pthread",
+      "-Iinclude",
+      "-Imodel",
+      "-D_GNU_SOURCE",
+      "-DLAB=3",
+      "-Isrc/lab3",
+      "-c",
+      "src/lab3/vm.c"
     ]
   },
   {
@@ -473,8 +473,8 @@
       "-Iinclude",
       "-Imodel",
       "-D_GNU_SOURCE",
-      "-DLAB=2",
-      "-pthread",
+      "-DLAB=3",
+      "-Isrc/lab3",
       "-c",
       "tests/unit.c"
     ]
@@ -750,6 +750,27 @@
       "-Iguest",
       "-c",
       "guest/rowcol.c"
+    ]
+  },
+  {
+    "directory": "/home/fufu/Dev/ics/ics-minicpu",
+    "file": "/home/fufu/Dev/ics/ics-minicpu/guest/stride.c",
+    "arguments": [
+      "gcc",
+      "-std=c11",
+      "-Og",
+      "-fno-pic",
+      "-no-pie",
+      "-nostdlib",
+      "-nostdinc",
+      "-ffreestanding",
+      "-mno-sse",
+      "-fno-asynchronous-unwind-tables",
+      "-fno-stack-protector",
+      "-Wall",
+      "-Iguest",
+      "-c",
+      "guest/stride.c"
     ]
   },
   {
