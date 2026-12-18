@@ -45,37 +45,46 @@
 /* The index of va in the table of level lvl, from 3 (PML4) down to 0
    (PT): a number from 0 to 511. */
 static inline unsigned pt_index(uint64_t va, int lvl) {
-  /* TODO: the index that the layout of a virtual address above gives. */
-  (void)va;
-  (void)lvl;
-  todo("pt_index");
+  unsigned res;
+  switch (lvl) {
+  case 3:
+    res = (va >> 39) & 0x1ff;
+    break;
+  case 2:
+    res = (va >> 30) & 0x1ff;
+    break;
+  case 1:
+    res = (va >> 21) & 0x1ff;
+    break;
+  case 0:
+    res = (va >> 12) & 0x1ff;
+    break;
+  default:
+    res = -1;
+    break;
+  }
+  return res;
 }
 
 /* The physical address that entry holds, where the layout of an entry
    above places it. The flags and bits 63..52 are no part of it. */
 static inline uint64_t pte_addr(uint64_t entry) {
-  /* TODO: the address part of entry, as stated above. */
-  (void)entry;
-  todo("pte_addr");
+  // 51..12 bit of entry
+  return entry & (((1ULL << 40) - 1) << 12);
 }
 
 /* Entry idx of the table at physical address table, read through the
    cache. */
 static inline uint64_t pte_read(uint64_t table, unsigned idx) {
-  /* TODO: entry idx of the table, as stated above. */
-  (void)table;
-  (void)idx;
-  todo("pte_read");
+  uint64_t mem;
+  cache_read(table + 8 * idx, &mem, 8);
+  return mem;
 }
 
 /* Write entry into entry idx of the table at physical address table,
    through the cache. The other entries of the table stay as they are. */
 static inline void pte_write(uint64_t table, unsigned idx, uint64_t entry) {
-  /* TODO: entry idx of the table becomes entry, as stated above. */
-  (void)table;
-  (void)idx;
-  (void)entry;
-  todo("pte_write");
+  cache_write(table + 8 * idx, &entry, 8);
 }
 
 #endif
