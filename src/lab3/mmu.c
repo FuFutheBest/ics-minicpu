@@ -41,28 +41,157 @@
  */
 #include "mcpu.h"
 #include "pagetable.h"
+#include <stdint.h>
+#include <threads.h>
 
+#define TLB_SIZE 64
+
+typedef struct {
+  int valid;
+  uint64_t va;
+  uint64_t pte;
+  uint64_t last_use;
+} tlb_entry;
+
+static tlb_entry tlb[TLB_SIZE];
+static uint64_t tlb_clock;
+
+uint64_t addr_page_start(uint64_t addr) { return (addr >> 12) << 12; }
+
+tlb_entry *tlb_lookup(uint64_t va) {
+  va = addr_page_start(va);
+  for (int i = 0; i < TLB_SIZE; ++i) {
+    if (tlb[i].valid == 1 && tlb[i].va == va) {
+      tlb[i].last_use = tlb_clock;
+      return tlb + i;
+    }
+  }
+  return NULL;
+}
+
+tlb_entry *tlb_victim() {
+  tlb_entry *lru = tlb;
+  for (int i = 0; i < TLB_SIZE; ++i) {
+    if (!tlb[i].valid) {
+      return tlb + i;
+    }
+    if (tlb[i].last_use < lru->last_use) {
+      lru = tlb + i;
+    }
+  }
+  return lru;
+}
+
+void tlb_fill(uint64_t va, uint64_t pte) {
+  tlb_entry *e = tlb_victim();
+  if (e) {
+    e->valid = 1;
+    e->va = addr_page_start(va);
+    e->pte = pte;
+    e->last_use = tlb_clock;
+  }
+}
+
+int pagetable_lookup(uint64_t va, int acc, uint64_t *pte) {
+  uint64_t table_start = mmu_cr3();
+  for (int i = 3; i > 0; --i) {
+    uint64_t table_idx = pt_index(va, i);
+    uint64_t entry = pte_read(table_start, table_idx);
+    if (!(entry & PTE_P)) {
+      return -1;
+    }
+    table_start = pte_addr(entry);
+  }
+  uint64_t pa_idx = pt_index(va, 0);
+  uint64_t pa_entry = pte_read(table_start, pa_idx);
+  if (!(pa_entry & PTE_P) || ((acc == MEM_WRITE) && !(pa_entry & PTE_W))) {
+    return -1;
+  }
+  *pte = pa_entry;
+  return 0;
+}
+
+/* Empty the TLB, pages of both sizes. Writing CR3 calls it
+ * (mmu_set_cr3), and so does software that changed the entries of
+ * several pages that had PTE_P, once for all of them. frame/main.c calls
+ * it after loading the program, so that the program starts with an empty
+ * TLB. */
 void mmu_tlb_flush(void) {
-  /* TODO: empty the TLB, as the contract of mmu_tlb_flush in mcpu.h
-   * requires. */
-  todo("mmu_tlb_flush");
+  for (int i = 0; i < TLB_SIZE; ++i) {
+    tlb[i].valid = 0;
+  }
+  tlb_clock = 0;
 }
 
+/* Remove the page that holds va from the TLB if it is there, a
+ * page of PAGE_SIZE bytes or (part 3) a huge page, and leave every other
+ * entry as it is; x86 has the instruction invlpg for this. Software calls
+ * it after it changed an entry that had PTE_P, since the TLB may still
+ * hold the translation of the old entry. */
 void mmu_tlb_invalidate(uint64_t va) {
-  /* TODO: remove the page that holds va from the TLB, a page of either
-   * size, as the contract of mmu_tlb_invalidate in mcpu.h requires. */
-  (void)va;
-  todo("mmu_tlb_invalidate");
+  tlb_entry *e = tlb_lookup(va);
+  if (e) {
+    e->valid = 0;
+  }
 }
 
+/* Translate va for an access of kind acc (MEM_FETCH, MEM_READ or
+ * MEM_WRITE). Returns 0 and sets *pa, or -1 on a page fault.
+ *
+ * The result. The page tables from mmu_cr3() map va when every entry on
+ * its way has PTE_P, down to the entry of level 0, which maps a page of
+ * PAGE_SIZE bytes, or (part 3) to an entry of level 1 with PTE_PS, which
+ * maps a huge page. *pa is then the physical address held in that entry
+ * plus the offset of va in its page (the layouts above). A va that is not
+ * mapped is a page fault, and so is a MEM_WRITE to a page whose entry has
+ * no PTE_W, whether the TLB or the tables gave the entry. PTE_U is not
+ * checked. Every page fault adds one to page_faults.
+ *
+ * The TLB. Every call looks va up in the TLB once and counts the lookup
+ * in tlb_hits or in tlb_misses. A hit gives the translation without
+ * reading the tables. A miss walks the tables in guest memory from
+ * mmu_cr3(), reading the entries through the cache with pte_read, and a
+ * walk that finds the page leaves it in the TLB with the flags of its
+ * entry as they are after the walk. The TLB holds at most one entry for
+ * a page, and one entry holds one page of either size: a huge page takes
+ * one entry for all of its 512 pages of PAGE_SIZE bytes. The size of the
+ * TLB and its replacement are yours to choose, with one requirement: a
+ * page that was just translated is found in the TLB by the next lookup of
+ * any address in it, and stays there until mmu_tlb_flush,
+ * mmu_tlb_invalidate of an address in it, or until other pages push it
+ * out.
+ *
+ * PTE_A and PTE_D. After a walk the entry that maps the page has PTE_A,
+ * and PTE_D as well after a MEM_WRITE that the entry permits, one with
+ * PTE_W in the entry. A MEM_WRITE that is a page fault leaves PTE_D as
+ * it was, as x86 normally does. An entry that already has the bits the
+ * walk sets is not written. A hit changes no entry. PTE_D is exact, as
+ * on x86: a page that was written has PTE_D in its entry, even if it
+ * entered the TLB on a read. A MEM_WRITE that finds its page in the TLB
+ * with PTE_W but without PTE_D therefore counts as a miss and walks, so
+ * that the entry and the TLB get PTE_D. The operating system reads PTE_D
+ * to know whether a page was written since it was mapped. */
 int mmu_translate(uint64_t va, int acc, uint64_t *pa) {
-  /* TODO: translate va as the contract of mmu_translate in mcpu.h
-   * requires: the result and the page faults, the TLB and its counters,
-   * PTE_A and PTE_D. The size and the replacement of the TLB are yours
-   * to choose, for example 64 entries, fully associative, replaced by
-   * LRU. */
-  (void)va;
-  (void)acc;
-  (void)pa;
-  todo("mmu_translate");
+  tlb_clock++;
+  uint64_t offset = va & 0xfff;
+  tlb_entry *e = tlb_lookup(va);
+  if (e) {
+    tlb_hits++;
+    if (!(e->pte & PTE_W) && acc == MEM_WRITE) {
+      page_faults++;
+      return -1;
+    }
+    *pa = pte_addr(e->pte) | offset;
+    return 0;
+  }
+  tlb_misses++;
+  uint64_t pa_entry;
+  int s = pagetable_lookup(va, acc, &pa_entry);
+  if (s == -1) {
+    page_faults++;
+    return -1;
+  }
+  tlb_fill(va, pa_entry);
+  *pa = pte_addr(pa_entry) | offset;
+  return 0;
 }
