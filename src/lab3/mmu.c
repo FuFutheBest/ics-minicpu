@@ -92,6 +92,9 @@ void tlb_fill(uint64_t va, uint64_t pte) {
   }
 }
 
+/* Return -1 for PAGE FAULT, return 0 with pa entry written in pte
+ * Set PTE_A and PTE_D
+ */
 int pagetable_lookup(uint64_t va, int acc, uint64_t *pte) {
   uint64_t table_start = mmu_cr3();
   for (int i = 3; i > 0; --i) {
@@ -104,8 +107,31 @@ int pagetable_lookup(uint64_t va, int acc, uint64_t *pte) {
   }
   uint64_t pa_idx = pt_index(va, 0);
   uint64_t pa_entry = pte_read(table_start, pa_idx);
-  if (!(pa_entry & PTE_P) || ((acc == MEM_WRITE) && !(pa_entry & PTE_W))) {
+  int entry_changed = 0;
+  if (!(pa_entry & PTE_P)) {
     return -1;
+  } else {
+    if (!(pa_entry & PTE_A)) {
+      pa_entry |= PTE_A;
+      entry_changed = 1;
+    }
+  }
+  if (acc == MEM_WRITE) {
+    if (!(pa_entry & PTE_W)) {
+      if (entry_changed) {
+        pte_write(table_start, pa_idx, pa_entry);
+      }
+      *pte = pa_entry;
+      return -2;
+    } else {
+      if (!(pa_entry & PTE_D)) {
+        pa_entry |= PTE_D;
+        entry_changed = 1;
+      }
+    }
+  }
+  if (entry_changed) {
+    pte_write(table_start, pa_idx, pa_entry);
   }
   *pte = pa_entry;
   return 0;
@@ -175,7 +201,9 @@ int mmu_translate(uint64_t va, int acc, uint64_t *pa) {
   tlb_clock++;
   uint64_t offset = va & 0xfff;
   tlb_entry *e = tlb_lookup(va);
-  if (e) {
+  // Special miss with e && acc == MEM_WRITE && e->pte & PTE_W && !(e->pte &
+  // PTE_D PTD_A needs to be set in tlb which breaks consistency
+  if (e && !(acc == MEM_WRITE && e->pte & PTE_W && !(e->pte & PTE_D))) {
     tlb_hits++;
     if (!(e->pte & PTE_W) && acc == MEM_WRITE) {
       page_faults++;
@@ -191,7 +219,19 @@ int mmu_translate(uint64_t va, int acc, uint64_t *pa) {
     page_faults++;
     return -1;
   }
-  tlb_fill(va, pa_entry);
+  if (s == -2) {
+    tlb_fill(va, pa_entry);
+    page_faults++;
+    return -1;
+  }
+  // Special miss, tlb_entry exist
+  if (e) {
+    e->pte = pa_entry;
+    e->last_use = tlb_clock;
+    // Normal
+  } else {
+    tlb_fill(va, pa_entry);
+  }
   *pa = pte_addr(pa_entry) | offset;
   return 0;
 }
