@@ -45,8 +45,10 @@
 
 #define TLB_SIZE 64
 
+typedef enum { INVALID, VALID, HUGE_PAGE } TLB_TYPE;
+
 typedef struct {
-  int valid;
+  TLB_TYPE t;
   uint64_t va;
   uint64_t pte;
   uint64_t last_use;
@@ -57,10 +59,14 @@ static uint64_t tlb_clock;
 
 static uint64_t va_page_start(uint64_t va) { return (va >> 12) << 12; }
 
+static uint64_t va_huge_page_start(uint64_t va) { return (va >> 21) << 21; }
+
 static tlb_entry *tlb_lookup(uint64_t va) {
   uint64_t page_start = va_page_start(va);
+  uint64_t huge_page_start = va_huge_page_start(va);
   for (int i = 0; i < TLB_SIZE; ++i) {
-    if (tlb[i].valid == 1 && tlb[i].va == page_start) {
+    if ((tlb[i].t == VALID && tlb[i].va == page_start) ||
+        (tlb[i].t == HUGE_PAGE && tlb[i].va == huge_page_start)) {
       tlb[i].last_use = tlb_clock;
       return tlb + i;
     }
@@ -71,7 +77,7 @@ static tlb_entry *tlb_lookup(uint64_t va) {
 static tlb_entry *tlb_victim(void) {
   tlb_entry *lru = tlb;
   for (int i = 0; i < TLB_SIZE; ++i) {
-    if (!tlb[i].valid) {
+    if (tlb[i].t == INVALID) {
       return tlb + i;
     }
     if (tlb[i].last_use < lru->last_use) {
@@ -81,11 +87,11 @@ static tlb_entry *tlb_victim(void) {
   return lru;
 }
 
-static void tlb_fill(uint64_t va, uint64_t pte) {
+static void tlb_fill(uint64_t va, uint64_t pte, int is_huge_page) {
   tlb_entry *e = tlb_victim();
   if (e) {
-    e->valid = 1;
-    e->va = va_page_start(va);
+    e->t = is_huge_page ? HUGE_PAGE : VALID;
+    e->va = is_huge_page ? va_huge_page_start(va) : va_page_start(va);
     e->pte = pte;
     e->last_use = tlb_clock;
   }
@@ -93,18 +99,31 @@ static void tlb_fill(uint64_t va, uint64_t pte) {
 
 // Return -1 for no valid pa_entry
 // Return 0 for written pte
-static int pagetable_lookup(uint64_t va, int acc, uint64_t *pte) {
+static int pagetable_lookup(uint64_t va, int acc, uint64_t *pte,
+                            int *is_huge_page) {
   uint64_t table_start = mmu_cr3();
+  *is_huge_page = 0;
+  uint64_t pa_entry;
   for (int i = 3; i > 0; --i) {
     uint64_t table_idx = pt_index(va, i);
     uint64_t entry = pte_read(table_start, table_idx);
     if (!(entry & PTE_P)) {
       return -1;
     }
+    if (i == 1 && (entry & PTE_PS)) {
+      *is_huge_page = 1;
+      pa_entry = entry;
+      break;
+    }
     table_start = pte_addr(entry);
   }
-  uint64_t pa_idx = pt_index(va, 0);
-  uint64_t pa_entry = pte_read(table_start, pa_idx);
+  uint64_t pa_idx;
+  if (!*is_huge_page) {
+    pa_idx = pt_index(va, 0);
+    pa_entry = pte_read(table_start, pa_idx);
+  } else {
+    pa_idx = pt_index(va, 1);
+  }
   uint64_t res_entry = pa_entry;
   if (!(pa_entry & PTE_P)) {
     return -1;
@@ -127,7 +146,7 @@ static int pagetable_lookup(uint64_t va, int acc, uint64_t *pte) {
  * TLB. */
 void mmu_tlb_flush(void) {
   for (int i = 0; i < TLB_SIZE; ++i) {
-    tlb[i].valid = 0;
+    tlb[i].t = INVALID;
   }
   tlb_clock = 0;
 }
@@ -140,7 +159,7 @@ void mmu_tlb_flush(void) {
 void mmu_tlb_invalidate(uint64_t va) {
   tlb_entry *e = tlb_lookup(va);
   if (e) {
-    e->valid = 0;
+    e->t = INVALID;
   }
 }
 
@@ -182,7 +201,6 @@ void mmu_tlb_invalidate(uint64_t va) {
  * to know whether a page was written since it was mapped. */
 int mmu_translate(uint64_t va, int acc, uint64_t *pa) {
   tlb_clock++;
-  uint64_t offset = va & 0xfff;
   tlb_entry *e = tlb_lookup(va);
   int special_miss =
       e && acc == MEM_WRITE && e->pte & PTE_W && !(e->pte & PTE_D);
@@ -193,28 +211,31 @@ int mmu_translate(uint64_t va, int acc, uint64_t *pa) {
       page_faults++;
       return -1;
     }
-    *pa = pte_addr(e->pte) | offset;
+    uint64_t size = e->t == HUGE_PAGE ? HUGE_PAGE_SIZE : PAGE_SIZE;
+    *pa = pte_addr(e->pte) | (va & (size - 1));
     return 0;
   }
 
   tlb_misses++;
   uint64_t pa_entry;
-  int s = pagetable_lookup(va, acc, &pa_entry);
+  int is_huge_page;
+  int s = pagetable_lookup(va, acc, &pa_entry, &is_huge_page);
   if (s == -1) {
     page_faults++;
     return -1;
   }
   if (acc == MEM_WRITE && !(pa_entry & PTE_W)) {
     page_faults++;
-    tlb_fill(va, pa_entry);
+    tlb_fill(va, pa_entry, is_huge_page);
     return -1;
   }
 
   if (e) { // Special miss, update current tlb_entry
     e->pte = pa_entry;
   } else { // Normal, update tlb
-    tlb_fill(va, pa_entry);
+    tlb_fill(va, pa_entry, is_huge_page);
   }
-  *pa = pte_addr(pa_entry) | offset;
+  uint64_t size = is_huge_page ? HUGE_PAGE_SIZE : PAGE_SIZE;
+  *pa = pte_addr(pa_entry) | (va & (size - 1));
   return 0;
 }
