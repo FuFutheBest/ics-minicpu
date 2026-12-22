@@ -72,11 +72,32 @@ int vm_map(uint64_t va, uint64_t pa, uint64_t flags) {
   return 0;
 }
 
+/* Map the huge page at va to the huge physical page at pa,
+ * HUGE_PAGE_SIZE bytes, with the given flags. Returns 0, or -1 as vm_map
+ * does. The callers pass va and pa that are multiples of HUGE_PAGE_SIZE,
+ * and map a huge page only where no page of PAGE_SIZE bytes is mapped, so
+ * the entry of level 1 holds no table of level 0. The entries of levels 3
+ * and 2 on the way to va follow the rules of vm_map. The entry of level 1
+ * holds pa, the flags, PTE_P and PTE_PS, and nothing of what it held
+ * before. Like vm_map, it only writes entries. */
 int vm_map_huge(uint64_t va, uint64_t pa, uint64_t flags) {
-  /* TODO (part 3): enter the mapping of the huge page at va to pa into
-   * the page tables, as the contract of vm_map_huge in mcpu.h requires. */
-  (void)va;
-  (void)pa;
-  (void)flags;
-  todo("vm_map_huge");
+  uint64_t table_start = mmu_cr3();
+  for (int i = 3; i > 1; --i) {
+    uint64_t table_idx = pt_index(va, i);
+    uint64_t entry = pte_read(table_start, table_idx);
+    if (entry & PTE_P) {
+      table_start = pte_addr(entry);
+    } else {
+      uint64_t alloc_pg = alloc_phys_page();
+      if (!alloc_pg) {
+        return -1;
+      }
+      uint64_t alloc_entry = alloc_pg | PTE_P | PTE_W | PTE_U;
+      pte_write(table_start, table_idx, alloc_entry);
+      table_start = pte_addr(alloc_entry);
+    }
+  }
+  uint64_t pa_idx = pt_index(va, 1);
+  pte_write(table_start, pa_idx, pte_addr(pa) | flags | PTE_P | PTE_PS);
+  return 0;
 }
